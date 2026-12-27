@@ -27,6 +27,12 @@
     buffer: '<path d="M16 6h16l-3 8 6 6-6 6 7 7-5 9H17l-5-9 7-7-6-6 6-6z"/>',
     brake: '<path d="M5 20c10-10 28-10 38 0l-5 16c-8-6-20-6-28 0zM14 17v14M34 17v14"/>'
   };
+  var PHOTO = {
+    '5288': 'https://images.unsplash.com/photo-1583849692767-ca1b185af02e?auto=format&fit=crop&w=700&q=75',
+    'SP1240': 'https://images.unsplash.com/photo-1760317890314-e964ffd7e6a6?auto=format&fit=crop&w=700&q=75',
+    '32123200001': 'https://images.unsplash.com/photo-1757904282872-5cd726ebd494?auto=format&fit=crop&w=700&q=75',
+    '915002': 'https://images.unsplash.com/photo-1602018772332-6e607144d35e?auto=format&fit=crop&w=700&q=75'
+  };
   function byCode(c) { for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].code === c) return PRODUCTS[i]; return null; }
   function money(n) { return n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -111,7 +117,7 @@
     function draw(t) {
       ctx.clearRect(0, 0, w, h);
       for (var i = 0; i < list.length; i++) {
-        var s = list[i], a = reduce && reduce.matches ? 0.8 : 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.p + t / 1000 * s.s));
+        var s = list[i], a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.p + t / 1000 * s.s));
         ctx.globalAlpha = a * (1 - s.y / (h * 0.85));
         ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill();
       }
@@ -130,128 +136,87 @@
       if (!shoot && t - last > 3500 && Math.random() < 0.02) { last = t; shoot = { t: t, x: Math.random() * w * 0.7 + w * 0.1, y: Math.random() * h * 0.3, dx: 300 + Math.random() * 200, dy: 120 + Math.random() * 80 }; }
       draw(t); raf = requestAnimationFrame(loop);
     }
-    function start() { cancelAnimationFrame(raf); if (reduce && reduce.matches) draw(0); else raf = requestAnimationFrame(loop); }
+    function start() { cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); }
     size(); start();
     var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { size(); start(); }, 150); });
-    if (reduce && reduce.addEventListener) reduce.addEventListener('change', start);
     document.addEventListener('visibilitychange', function () { if (document.hidden) cancelAnimationFrame(raf); else start(); });
   }
 
-  /* ---------- rocket launch ---------- */
+  /* ---------- rising star ---------- */
   function launch(canvas) {
     if (!canvas) return;
     var ctx = canvas.getContext('2d'), glow = $('.pad-glow');
-    var w, h, dpr, raf, parts = [], t0 = 0, running = false, visible = true;
-    var FLIGHT = 7600, PAUSE = 2200, CYCLE = FLIGHT + PAUSE;
+    var w, h, dpr, raf, parts = [], t0 = 0, running = false, visible = true, last = 0;
+    var FLIGHT = 9000, PAUSE = 1600, CYCLE = FLIGHT + PAUSE;
     function size() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = canvas.clientWidth; h = canvas.clientHeight;
       canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    function ease(k) { return k < 0 ? 0 : Math.pow(k, 2.15); }
-    function state(time) {
-      var k = (time % CYCLE) / FLIGHT;
-      var sc = Math.max(0.8, Math.min(1.4, w / 1100));
-      var baseX = w * (w < 760 ? 0.8 : 0.72);
-      var startY = h + 40, endY = -260 * sc;
-      var y = startY + (endY - startY) * ease(k);
-      var sway = Math.sin(k * 5.2) * 6 * sc + k * 26 * sc;
-      var tilt = Math.cos(k * 5.2) * 0.025 + 0.02 * k;
-      return { k: k, x: baseX + sway, y: y, sc: sc, tilt: tilt, flying: k <= 1 };
+    function pos(k) {
+      var sc = Math.max(0.75, Math.min(1.3, w / 1200));
+      var x0 = w * (w < 760 ? 0.82 : 0.7);
+      var e = Math.pow(Math.max(0, k), 1.9);
+      return { x: x0 + Math.sin(k * 3.1) * 10 * sc + k * 30 * sc, y: (h + 30) + (-160 - (h + 30)) * e, sc: sc };
     }
-    function rocket(r, time) {
-      var s = r.sc;
-      ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.tilt); ctx.scale(s, s);
-      // flame
-      var fl = 46 + Math.sin(time / 30) * 6 + Math.random() * 8;
-      var g = ctx.createLinearGradient(0, 30, 0, 30 + fl);
-      g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.25, 'rgba(255,214,120,.95)'); g.addColorStop(0.6, 'rgba(255,120,50,.7)'); g.addColorStop(1, 'rgba(255,80,40,0)');
+    function star(p, time, k) {
+      var s = p.sc, pulse = 1 + Math.sin(time / 140) * 0.12;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-7, 30); ctx.quadraticCurveTo(-9, 30 + fl * 0.45, 0, 30 + fl); ctx.quadraticCurveTo(9, 30 + fl * 0.45, 7, 30); ctx.closePath(); ctx.fill();
-      var rg = ctx.createRadialGradient(0, 40, 0, 0, 40, 70);
-      rg.addColorStop(0, 'rgba(255,190,110,.55)'); rg.addColorStop(1, 'rgba(255,140,70,0)');
-      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 40, 70, 0, 6.283); ctx.fill();
-      ctx.globalCompositeOperation = 'source-over';
-      // fins
-      ctx.fillStyle = '#1b2bb8';
-      ctx.beginPath(); ctx.moveTo(-9, 10); ctx.lineTo(-17, 30); ctx.lineTo(-17, 36); ctx.lineTo(-8, 28); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(9, 10); ctx.lineTo(17, 30); ctx.lineTo(17, 36); ctx.lineTo(8, 28); ctx.closePath(); ctx.fill();
-      // body
-      var bg = ctx.createLinearGradient(-9, 0, 9, 0);
-      bg.addColorStop(0, '#9aa3d6'); bg.addColorStop(0.35, '#ffffff'); bg.addColorStop(0.7, '#e6e9ff'); bg.addColorStop(1, '#7f88c4');
-      ctx.fillStyle = bg;
-      ctx.beginPath(); ctx.moveTo(0, -46); ctx.bezierCurveTo(9, -34, 9, -20, 9, -8); ctx.lineTo(9, 28); ctx.lineTo(-9, 28); ctx.lineTo(-9, -8); ctx.bezierCurveTo(-9, -20, -9, -34, 0, -46); ctx.closePath(); ctx.fill();
-      // nose band + window + nozzle
-      ctx.fillStyle = '#2F55FF'; ctx.beginPath(); ctx.moveTo(0, -46); ctx.bezierCurveTo(5, -40, 7, -33, 7.6, -28); ctx.lineTo(-7.6, -28); ctx.bezierCurveTo(-7, -33, -5, -40, 0, -46); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#0b0f3a'; ctx.beginPath(); ctx.arc(0, -12, 4, 0, 6.283); ctx.fill();
-      ctx.strokeStyle = '#FFB98E'; ctx.lineWidth = 1.2; ctx.stroke();
-      ctx.fillStyle = '#2a2f5c'; ctx.fillRect(-6, 28, 12, 4);
-      ctx.restore();
-    }
-    function emit(r, n) {
-      for (var i = 0; i < n; i++) {
-        var a = r.tilt + (Math.random() - 0.5) * 0.5;
-        var sp = (1.2 + Math.random() * 2.2) * r.sc;
-        var nx = r.x - Math.sin(r.tilt) * 32 * r.sc, ny = r.y + Math.cos(r.tilt) * 32 * r.sc;
-        parts.push({ x: nx + (Math.random() - 0.5) * 6 * r.sc, y: ny, vx: Math.sin(a) * sp * 0.6 + (Math.random() - 0.5) * 0.6, vy: Math.cos(a) * sp, life: 0, max: 1600 + Math.random() * 1800, r: (3 + Math.random() * 4) * r.sc, spark: Math.random() < 0.07 });
+      // light trail
+      var q = pos(Math.max(0, k - 0.22));
+      var tg = ctx.createLinearGradient(p.x, p.y, q.x, q.y);
+      tg.addColorStop(0, 'rgba(255,240,225,.95)'); tg.addColorStop(0.3, 'rgba(255,190,150,.45)'); tg.addColorStop(1, 'rgba(160,150,255,0)');
+      var dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, wd = 4.5 * s;
+      ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(p.x + nx * wd, p.y + ny * wd); ctx.lineTo(q.x, q.y); ctx.lineTo(p.x - nx * wd, p.y - ny * wd); ctx.closePath(); ctx.fill();
+      // halo
+      var R = 70 * s * pulse, g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.08, 'rgba(255,250,240,.95)'); g.addColorStop(0.25, 'rgba(255,200,160,.35)'); g.addColorStop(1, 'rgba(140,120,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 6.283); ctx.fill();
+      // flare rays
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(time / 2600);
+      for (var i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        var L = (i % 2 ? 46 : 70) * s * pulse, rg = ctx.createLinearGradient(0, 0, L, 0);
+        rg.addColorStop(0, 'rgba(255,255,255,.9)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.moveTo(0, -1.6 * s); ctx.lineTo(L, 0); ctx.lineTo(0, 1.6 * s); ctx.closePath(); ctx.fill();
       }
-      if (parts.length > 900) parts.splice(0, parts.length - 900);
+      ctx.restore();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 5 * s, 0, 6.283); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    function emit(p, n) {
+      for (var i = 0; i < n; i++) {
+        parts.push({ x: p.x + (Math.random() - 0.5) * 8 * p.sc, y: p.y + 6 * p.sc, vx: (Math.random() - 0.5) * 0.9, vy: 0.4 + Math.random() * 1.4, life: 0, max: 900 + Math.random() * 1500, r: (0.8 + Math.random() * 1.8) * p.sc, hue: Math.random() });
+      }
+      if (parts.length > 700) parts.splice(0, parts.length - 700);
     }
     function drawParts(dt) {
+      ctx.globalCompositeOperation = 'lighter';
       for (var i = parts.length - 1; i >= 0; i--) {
         var p = parts[i]; p.life += dt;
         if (p.life > p.max) { parts.splice(i, 1); continue; }
-        var k = p.life / p.max;
-        p.x += p.vx * dt / 16; p.y += p.vy * dt / 16;
-        p.vx *= 0.985; p.vy *= 0.975; p.vy -= 0.004 * dt / 16; // smoke slowly drifts
-        p.vx += 0.012 * dt / 16; // light wind
-        if (p.spark) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = 'rgba(255,' + Math.round(220 - 120 * k) + ',120,' + (1 - k) + ')';
-          ctx.beginPath(); ctx.arc(p.x, p.y, 1.4, 0, 6.283); ctx.fill();
-          continue;
-        }
-        var rad = p.r + k * 34 * (p.r / 5);
-        if (k < 0.12) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = 'rgba(255,' + Math.round(200 - k * 600) + ',' + Math.round(120 - k * 400) + ',' + (0.55 * (1 - k / 0.12)) + ')';
-        } else {
-          ctx.globalCompositeOperation = 'source-over';
-          var a = 0.22 * (1 - k) * (1 - k);
-          ctx.fillStyle = 'rgba(255,222,205,' + a + ')';
-        }
-        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 6.283); ctx.fill();
+        var k = p.life / p.max; p.x += p.vx * dt / 16; p.y += p.vy * dt / 16; p.vx *= 0.99; p.vy *= 0.985;
+        var a = (1 - k) * (0.6 + 0.4 * Math.sin(p.life / 60 + p.hue * 9));
+        ctx.fillStyle = p.hue < 0.5 ? 'rgba(255,225,190,' + a + ')' : 'rgba(200,205,255,' + a + ')';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1 - k * 0.5), 0, 6.283); ctx.fill();
       }
       ctx.globalCompositeOperation = 'source-over';
     }
-    var last = 0;
     function frame(now) {
       if (!t0) t0 = now; var time = now - t0, dt = Math.min(50, now - (last || now)); last = now;
       ctx.clearRect(0, 0, w, h);
-      var r = state(time);
-      if (r.flying) emit(r, r.k < 0.15 ? 9 : 6);
+      var k = (time % CYCLE) / FLIGHT, flying = k <= 1;
+      var p = pos(Math.min(k, 1));
+      if (flying) emit(p, 3);
       drawParts(dt);
-      if (r.flying && r.y > -120) rocket(r, now);
-      if (glow) {
-        var gk = r.flying ? Math.max(0, 1 - r.k * 1.6) : 0;
-        glow.style.opacity = (gk * (0.85 + Math.random() * 0.15)).toFixed(3);
-      }
+      if (flying) star(p, now, k);
+      if (glow) glow.style.opacity = (flying ? Math.max(0, 1 - k * 2.2) * 0.9 : 0).toFixed(3);
       raf = requestAnimationFrame(frame);
     }
-    function still() {
-      cancelAnimationFrame(raf); running = false; ctx.clearRect(0, 0, w, h);
-      var r = { x: w * (w < 760 ? 0.8 : 0.72), y: h * 0.42, sc: Math.max(0.8, Math.min(1.4, w / 1100)), tilt: 0.02 };
-      rocket(r, 0); if (glow) glow.style.opacity = '0';
-    }
-    function start() {
-      if (reduce && reduce.matches) { still(); return; }
-      if (running || !visible || document.hidden) return;
-      running = true; last = 0; raf = requestAnimationFrame(frame);
-    }
+    function start() { if (running || !visible || document.hidden) return; running = true; last = 0; raf = requestAnimationFrame(frame); }
     function stop() { cancelAnimationFrame(raf); running = false; }
     size(); start();
-    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { size(); if (reduce && reduce.matches) still(); }, 150); });
-    if (reduce && reduce.addEventListener) reduce.addEventListener('change', function () { stop(); parts = []; start(); });
+    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(size, 150); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
     if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; if (visible) start(); else stop(); }).observe(canvas);
   }
@@ -268,7 +233,7 @@
   /* ---------- product cards ---------- */
   function prodCard(p) {
     return '<article class="prod rv"><div class="top"><span>' + esc(p.brand.toUpperCase()) + '</span><span class="ok">● В НАЯВНОСТІ</span></div>' +
-      '<div class="pimg" data-img="img/products/' + esc(p.code) + '.jpg" role="img" aria-label="' + esc(p.name) + '"><svg viewBox="0 0 48 48" aria-hidden="true">' + ICONS[p.cat] + '</svg></div>' +
+      '<div class="pimg" data-img="' + esc(PHOTO[p.code] || ('img/products/' + p.code + '.jpg')) + '" role="img" aria-label="' + esc(p.name) + '"><svg viewBox="0 0 48 48" aria-hidden="true">' + ICONS[p.cat] + '</svg><span class="tag">фото для прикладу</span></div>' +
       '<div class="code">Код ' + esc(p.code) + '</div><div class="nm">' + esc(p.name) + '</div>' +
       '<div class="bot"><span class="price">' + money(p.price) + ' ₴</span><button type="button" class="add" data-add="' + esc(p.code) + '">Купити</button></div></article>';
   }
